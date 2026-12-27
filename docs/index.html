@@ -171,7 +171,7 @@ function recoveryForm(id){let w=work(id);formDialog('Recovery plan',[['reason','
 function captureGPS(){let form=document.getElementById('editForm');if(!navigator.geolocation)return toast('Location unavailable');$('gpsStatus').textContent='Requesting location…';navigator.geolocation.getCurrentPosition(p=>{if(document.getElementById('editForm')!==form)return;gps={lat:p.coords.latitude,lon:p.coords.longitude,accuracy:p.coords.accuracy,time:p.timestamp};if($('gpsStatus'))$('gpsStatus').textContent='Captured · ±'+Math.round(gps.accuracy)+' m'},()=>{if($('gpsStatus'))$('gpsStatus').textContent='Location not shared. You may submit without it.'},{enableHighAccuracy:true,timeout:15000,maximumAge:0})}
 function gpsResult(w,fix){if(!fix)return null;if(w.lat===''||w.lat==null||w.lon===''||w.lon==null)return {...fix,state:'Location recorded · no site reference'};let rad=Math.PI/180,a=Math.sin((w.lat-fix.lat)*rad/2)**2+Math.cos(fix.lat*rad)*Math.cos(w.lat*rad)*Math.sin((w.lon-fix.lon)*rad/2)**2,d=Math.round(6371000*2*Math.asin(Math.min(1,Math.sqrt(a)))),r=num(w.radius)||100;return {...fix,distance:d,radius:r,state:d+fix.accuracy<=r?'Within site radius':d-fix.accuracy>r?'Outside site radius':'Location uncertain'}}
 function reportForm(id){let w=work(id);let defs=[['date','Report date','date','required max="'+today()+'"'],...(w.qty?[['completedQty','Cumulative quantity ('+w.unit+')','number','required min="0" max="'+w.qty+'" step=".001"']]:[['pct','Cumulative physical progress (%)','number','required min="0" max="100" step=".01"']]),['note','Daily achievements / constraints','textarea','required'],['files','Photo evidence (max 5; mandatory at 100%)','file','accept="image/*" multiple']];
- formDialog('Daily progress · '+w.name,defs,{date:today(),pct:w.pct??0,completedQty:w.completedQty??0},async(d,files)=>{let p=w.qty?pct(num(d.completedQty)/w.qty*100):pct(d.pct);p=+p.toFixed(2);if(d.date>today()||w.start&&d.date<w.start)throw Error('Report date outside baseline / today.');if(w.last&&d.date<w.last.data.date)throw Error('Report date precedes latest update.');if(p===100&&(!files.length||files.some(f=>!f.type.startsWith('image/'))))throw Error('At least one photograph is mandatory at completion.');await submit('report',w,{date:d.date,pct:p,completedQty:w.qty?num(d.completedQty):null,note:d.note,gps:gpsResult(w,gps)},files)},'<div class="notice"><b>Optional location check</b><p>Share a one-time device location with scoped reviewers. The location check is not authentication of photo capture.</p>'+button('Share location','captureGPS()')+' <span id="gpsStatus">Not shared</span></div><p class="hints">Photo categories are determined by progress (0% before, 1–99% during, 100% after).</p>')
+ formDialog('Daily progress · '+w.name,defs,{date:today(),pct:w.pct??0,completedQty:w.completedQty??0},async(d,files)=>{let p=w.qty?pct(num(d.completedQty)/w.qty*100):pct(d.pct);p=+p.toFixed(2);if(d.date>today()||w.start&&d.date<w.start)throw Error('Report date outside baseline / today.');if(w.last&&d.date<w.last.data.date)throw Error('Report date precedes latest update.');if(p===100&&(!files.length||files.some(f=>!f.type.startsWith('image/'))))throw Error('At least one photograph is mandatory at completion.');await submit('report',w,{date:d.date,pct:p,completedQty:w.qty?num(d.completedQty):null,note:d.note,gps:gpsResult(w,gps)},files)},'<div class="notice">Spark: GPS verification is deferred. Attach one dated progress photo.</div><p class="hints">Photo categories are determined by progress (0% before, 1–99% during, 100% after).</p>')
 }
 function reviewForm(id,returned){let w=work(id),e=w.last;if(!e)return;let stage=w.status==='Submitted'?1:w.status==='Verified'?2:w.status==='Forwarded'?3:0,role=['','Verifier','Staff officer','Chairman'][stage];if(!stage||!(isAdmin()||user.role===role))return toast('Your role cannot review this stage');
  formDialog(returned?'Return for correction':stages[stage]+' update',[['note','Review remarks','textarea','required']],{},async d=>{if(!returned&&w.pct===100&&!e.attachments?.some(f=>f.type.startsWith('image/')))throw Error('Completion photo required.');await submit('review',w,{reportId:e.id,stage,returned,note:d.note})})}
@@ -1820,7 +1820,7 @@ saveLabelMode=function(){if(!isAdmin()||isViewer6())return;oldSaveLabel6();hw6Co
 function nav6(){let rows=hw6Config.menuOrder.map(k=>hw6Menu.find(x=>x[0]===k)).filter(x=>x&&canTab6(x[0])&&(!hw6Config.menuHidden.includes(x[0])||['Overview','Settings'].includes(x[0]))),main=hw6Config.pinned,primary=rows.filter(x=>main.includes(x[0])||x[0]==='Overview'),extra=rows.filter(x=>!main.includes(x[0])&&x[0]!=='Overview'),html=(x)=>'<button class="'+(currentTab===x[0]?'active':'')+'" title="'+h(x[2])+'" onclick="'+h('setTab('+JSON.stringify(x[0])+')')+'"><span>'+h(x[3])+'</span>'+h(hw6Config.labels['text|'+x[1]]||x[1])+'</button>';let out=primary.map(html).join('');if(extra.length)out+='<details class="hw6-more" '+(extra.some(x=>currentTab===x[0])?'open':'')+'><summary>More modules</summary>'+extra.map(html).join('')+'</details>';out+=hw6Config.shortcuts.filter(s=>canTab6(s.tab)).map(s=>'<button onclick="'+h('setTab('+JSON.stringify(s.tab)+')')+'"><span>›</span>'+h(s.label)+'</button>').join('');return out}
 const previousRender6=render;
 overview4=overview6;evidence5=allGallery6;setup4=settings6;
-render=function(){if(user&&!['Unassigned','Revoked'].includes(user.role)&&!canTab6(currentTab))currentTab='Overview';previousRender6();if(!user||['Unassigned','Revoked'].includes(user.role))return;$('nav').innerHTML=nav6();$('sidefoot').innerHTML=h(hw6Role())+'<br>'+h(user.email||'')+'<p style="font-size:12px;opacity:.7">Version 8.2</p>';let extras=$('topExtras');if(extras){if(isViewer6())extras.innerHTML=act('Refresh','refreshNow()');else if(!isHQOps82())extras.querySelectorAll('button').forEach(b=>{if(b.textContent.trim()==='Users')b.remove()})};let settingBtn=document.querySelector('.top > button[title="Workspace settings"]');if(settingBtn)settingBtn.hidden=!isAdmin()||isViewer6();let exp=$('page').querySelector('.export-strip');if(exp&&(currentTab==='Overview'||isViewer6()))exp.remove();if(currentTab==='Settings'&&hw6Draft){let n=hw6Draft.uniOrder;if(n.length){/* persisted on save; current tab labels update after save */}}if(isViewer6()){document.body.classList.add('hw6-viewer');if(currentTab==='Overview'){let p=$('page');p.querySelectorAll('button').forEach(b=>{let s=b.getAttribute('onclick')||'';if(/editWork|importScope|openNotifications5|openVerification5/.test(s))b.hidden=true})}}else document.body.classList.remove('hw6-viewer');applyLabels(document);hydrateImages()};
+render=function(){if(user&&!['Unassigned','Revoked'].includes(user.role)&&!canTab6(currentTab))currentTab='Overview';previousRender6();if(!user||['Unassigned','Revoked'].includes(user.role))return;$('nav').innerHTML=nav6();$('sidefoot').innerHTML=h(hw6Role())+'<br>'+h(user.email||'')+'<p style="font-size:12px;opacity:.7">Version 8.2 Spark</p>';let extras=$('topExtras');if(extras){if(isViewer6())extras.innerHTML=act('Refresh','refreshNow()');else if(!isHQOps82())extras.querySelectorAll('button').forEach(b=>{if(b.textContent.trim()==='Users')b.remove()})};let settingBtn=document.querySelector('.top > button[title="Workspace settings"]');if(settingBtn)settingBtn.hidden=!isAdmin()||isViewer6();let exp=$('page').querySelector('.export-strip');if(exp&&(currentTab==='Overview'||isViewer6()))exp.remove();if(currentTab==='Settings'&&hw6Draft){let n=hw6Draft.uniOrder;if(n.length){/* persisted on save; current tab labels update after save */}}if(isViewer6()){document.body.classList.add('hw6-viewer');if(currentTab==='Overview'){let p=$('page');p.querySelectorAll('button').forEach(b=>{let s=b.getAttribute('onclick')||'';if(/editWork|importScope|openNotifications5|openVerification5/.test(s))b.hidden=true})}}else document.body.classList.remove('hw6-viewer');applyLabels(document);hydrateImages()};
 guideItems.unshift(['v6','Executive dashboard','All universities are represented by selectable tabs with physical, released-payment and elapsed-time bars. Choose a university, hostel and activity. Baseline evidence is immutable, the middle five display the newest progress photographs in chronological order, and the rightmost Finished image stays pending until 100% progress has been approved. All earlier images remain in the complete gallery. Share a QR only with a signed-in assigned Viewer.']);
 
 
@@ -1847,7 +1847,7 @@ const admin8=(action,extra={})=>api8('admin8',{action,...extra});
 const roles8=['HQ staff admin','Field monitor','Verifier','Staff officer','Chairman','Contractor','Viewer'];
 const availableRoles82=()=>isAdmin()?roles8:roles8.filter(r=>!['HQ staff admin','Chairman'].includes(r));
 let private8={logs:[],assignments:{},cloud:null},guideChoice8='',setup8=false,profile8=null;
-const sessionLog8=(action,detail='')=>{if(mode==='firebase'&&user&&!setup8)api8('activity8',{action,detail}).catch(()=>{});};
+const sessionLog8=(action,detail='')=>{};
 function roleGuide8(role){const common=['Sign in with your issued credentials. On first sign-in, enter your real name, email, organisation, mobile number and new password (at least 12 characters), then verify the email and sign in again.','Use Forgot password with your verified email. For a lost temporary credential, contact the account administrator.','Use Search & go to on the dashboard to find a project, site or activity directly. Open Work register for details or Photo gallery for the pictures. Jump to any page by entering its number. Never share credentials or confidential photographs outside authorised channels.'];return [...common,...({
 'HQ admin':['On Overview or Work register, select Add project. Enter the project or institution, site and first genuine work item. Add further works under the same names. Open Users & access to create one account, import Excel-compatible CSV, or generate up to 100 credentials per batch. Download credentials once and distribute each securely.','Assign each hostel to its responsible unit; set a user’s unit and/or explicitly select individual hostels. Reassign or revoke access as required.','Open any activity or verification stage, perform the action and provide the confidential reason when prompted. The private activity register records actual actors and eligible assigned authorities.','Open a work’s Summary to upload a new BOQ and scope with approval reference. Enter CSV rows or upload source document; prior versions remain in history. Structured lines update consultant estimate only, not financial sanction or completed work.','Use the private administration panel for usage estimates, bank conversion, recorded actual invoices, and audit export. Backups are incremental for evidence. Review cloud billing and configure actual Google billing alerts separately.'],
 'HQ staff admin':['Manage operational accounts and hostel assignments in Users & access. You cannot grant SA, HQ Staff Administrator, or Chairman roles, change billing, or see the confidential SA log.','Review daily updates across all projects. At the HQ Staff Officer review stage, forward verified reports or return them with corrections; final approval is separate.','Open a work and select Edit / insert BOQ. Amend current items, quantities and exact PKR rates in the table, add/remove lines, or import CSV. Save an approved revision with scope and approval reference.','Your SA creates your account. Complete profile and verify email on first login; use My profile for particulars or password recovery.'],
@@ -2042,10 +2042,131 @@ main=async function(){
   $('nav').innerHTML='';
   $('page').innerHTML=card('<h2>Connecting to HostelWorks…</h2><p>Loading your secure workspace.</p>');
   await startFirebase();
-  if(ghPagesRefresh===null)ghPagesRefresh=setInterval(()=>{if(navigator.onLine){refresh();syncQueue()}},45000);
+  if(ghPagesRefresh===null)ghPagesRefresh=setInterval(()=>{if(navigator.onLine&&!document.hidden){refresh();syncQueue()}},900000);
  }catch(e){ghPagesUnavailable('Unable to connect to the shared workspace. Check your connection or contact the administrator.');console.error(e);}
  finally{ghPagesConnecting=false;}
 };
+// V8.2 Spark — direct Firestore data-entry edition. For Blaze restore original HTML + rules.
+const sparkKinds82=['work','edit','boqRevision','baseline','report'];
+const sparkOps82=()=>!!user&&['HQ admin','HQ staff admin'].includes(user.role)&&!isViewer6();
+const sparkTeam82=()=>!!user&&['HQ admin','Field monitor','Contractor'].includes(user.role)&&!isViewer6();
+const sparkRef82=(c,id)=>cloud.fs.doc(cloud.db,c,id);
+const sparkServer82=()=>cloud.fs.serverTimestamp();
+const sparkScope82=w=>({workId:w.id,uni:w.uni,hostel:w.hostel,uniKey:enc(w.uni),hostKey:enc(w.hostel)});
+const sparkWait82=()=>{if(!navigator.onLine)throw Error('Spark submissions require an internet connection. Keep your original photo until the upload succeeds.');};
+function sparkAuditData82(action,eventId='',extra={}){return {action,eventId,actor:user.id,actorRole:user.role,at:sparkServer82(),...extra};}
+async function sparkAudit82(action,extra={}){await cloud.fs.addDoc(cloud.fs.collection(cloud.db,'pmPrivateAudit'),sparkAuditData82(action,'',extra));}
+async function sparkRegister82(){
+ if(!sparkOps82())return;
+ sparkWait82();
+ let fs=cloud.fs,ss=await fs.getDocs(fs.collection(cloud.db,'pmSparkScopes')),registered=new Set(ss.docs.map(x=>x.id)),items=derive().filter(w=>!registered.has(w.id));
+ for(let i=0;i<items.length;i+=40){let b=fs.writeBatch(cloud.db);for(let w of items.slice(i,i+40))b.set(sparkRef82('pmSparkScopes',w.id),{...sparkScope82(w),createdAt:sparkServer82()});await b.commit();}
+ if(items.length)await sparkAudit82('scope.registered',{reason:items.length+' work scopes registered'});
+ toast(items.length+' existing work scopes registered for Spark submissions.');
+}
+const sparkImport82=importSeed;
+importSeed=async function(seed){await sparkImport82(seed);await sparkRegister82();};
+async function sparkPhoto82(f,id){
+ if(!f||!f.type.startsWith('image/'))throw Error('Choose one image.');
+ if(f.size>10*1024*1024)throw Error('Choose a source photo up to 10 MB.');
+ let img=await createImageBitmap(f),c=document.createElement('canvas'),blob=null;
+ try{for(let max of [900,720,540,400,300]){let k=Math.min(1,max/Math.max(img.width,img.height));c.width=Math.max(1,Math.round(img.width*k));c.height=Math.max(1,Math.round(img.height*k));let ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(img,0,0,c.width,c.height);for(let q of [.70,.55,.4]){blob=await new Promise((ok,no)=>c.toBlob(x=>x?ok(x):no(Error('Cannot convert photo')),'image/jpeg',q));if(blob.size<=153600)break;}if(blob.size<=153600)break;} }finally{img.close()}
+ if(!blob||blob.size>153600)throw Error('Photo is too large. Select a clearer, smaller JPEG.');
+ let a=new Uint8Array(await blob.arrayBuffer()),txt='';for(let i=0;i<a.length;i+=8192)txt+=String.fromCharCode(...a.subarray(i,i+8192));
+ let sha=await digest(blob),meta={id:uid(),name:f.name.slice(0,180),type:'image/jpeg',size:blob.size,hash:sha,duplicate:!!sha&&events.some(e=>(e.attachments||[]).some(x=>x.hash===sha)),sparkEvent:id};
+ return {meta,jpeg:btoa(txt)};
+}
+const sparkOldGetFile82=getFile;
+getFile=async function(meta){if(meta?.sparkEvent){let p=(await cloud.fs.getDoc(sparkRef82('pmSparkPhotos',meta.sparkEvent))).data();if(!p||p.fileId!==meta.id)throw Error('Photo unavailable or not assigned.');let s=atob(p.jpeg),a=Uint8Array.from(s,x=>x.charCodeAt(0));return new Blob([a],{type:'image/jpeg'});}return sparkOldGetFile82(meta);};
+async function sparkSave82(kind,w,data,files=[]){
+ sparkWait82();if(!user||isViewer6()||!sparkKinds82.includes(kind))throw Error('This activity is not supported on Spark. Final approvals and financial actions require Blaze.');
+ if(!((['work','edit','boqRevision'].includes(kind)&&sparkOps82())||(['report','baseline'].includes(kind)&&sparkTeam82())))throw Error('Your role cannot submit this activity.');
+ const id=kind==='baseline'?'baseline-'+w.id:uid(),wid=kind==='work'?id:w.id,scope=sparkScope82({...w,id:wid});
+ let d={...data},a=[],photo=null;
+ if(kind==='work'){if(!w.uni||!w.hostel||!d.name||!d.area)throw Error('Complete all required work fields.');d.id=id;d.budget=isAdmin()?num(d.budget):0;d.weight=isAdmin()?num(d.weight):0;d.estimate=num(d.estimate);d.qty=num(d.qty);}
+ if(kind==='edit'){let fields=['uni','hostel','name','area','scope','start','end','contractor','priority','daily','dependency','lat','lon','radius','reason'];d=Object.fromEntries(fields.filter(k=>d[k]!==undefined).map(k=>[k,d[k]]));d.uni=w.uni;d.hostel=w.hostel;if(!String(d.reason||'').trim())throw Error('Enter the amendment reason.');}
+ if(kind==='boqRevision'){if(files.length)throw Error('Supporting PDFs/documents require Blaze; retain separately. Enter structured BOQ lines instead.');if(!d.lines?.length)throw Error('Enter structured BOQ items.');if(d.baseVersion!==byWork(w.id,'boqRevision').length)throw Error('BOQ changed. Reopen the latest version.');}
+ if(['baseline','report'].includes(kind)){
+  if(files.length!==1)throw Error('Spark permits exactly one compressed photo per submission.');
+  if(!d.date||d.date>today()||!String(d.note||'').trim())throw Error('Enter a valid date and progress note.');
+  if(kind==='baseline'&&getBaseline6(w))throw Error('The original benchmark is already recorded.');
+  if(kind==='report'&&!getBaseline6(w))throw Error('Upload the authentic Before image first.');
+  let latest=byWork(w.id,'report').at(-1);if(kind==='report'&&latest&&d.date<latest.data.date)throw Error('Report date cannot precede the last report.');
+  d={date:d.date,note:String(d.note).slice(0,5000),pct:kind==='baseline'?0:Number(d.pct)};
+  if(kind==='report'&&data.completedQty!=null)d.completedQty=Number(data.completedQty);
+  if(!Number.isFinite(d.pct)||d.pct<0||d.pct>100)throw Error('Progress must be 0 to 100%.');
+  photo=await sparkPhoto82(files[0],id);a=[photo.meta];
+ }else if(files.length)throw Error('Document attachments require Blaze.');
+ const fs=cloud.fs, event={...scope,id,kind,data:d,attachments:a,at:Date.now(),by:'Recorded activity',author:'workflow',role:'Workflow',spark:true};
+ let b=fs.writeBatch(cloud.db);
+ if(kind==='work')b.set(sparkRef82('pmSparkScopes',wid),{...scope,createdAt:sparkServer82()});
+ b.set(sparkRef82('pmEvents',id),{...event,receivedAt:sparkServer82()});
+ b.set(sparkRef82('pmEventActors',id),{actor:user.id});
+ let reason='',assignedUser='';
+ if(isAdmin()&&['report','baseline'].includes(kind)){reason=prompt('Private reason for SA submission on behalf of field team:')||'';if(!reason.trim())throw Error('A private administrative reason is required.');assignedUser=prompt('Original assigned user UID (if known; blank if unconfirmed):')||'';}
+ b.set(sparkRef82('pmPrivateAudit',id),sparkAuditData82(kind,id,{uni:w.uni,hostel:w.hostel,reason,assignedUser}));
+ if(photo)b.set(sparkRef82('pmSparkPhotos',id),{eventId:id,workId:wid,uniKey:scope.uniKey,hostKey:scope.hostKey,fileId:photo.meta.id,bytes:photo.meta.size,jpeg:photo.jpeg,createdAt:sparkServer82()});
+ try{await b.commit();}catch(err){if(err.code==='permission-denied')throw Error('Access denied or this work has not been registered for Spark. Ask HQ to register existing works; check role and assignment.');throw err;}
+ events=sortedEvents([...events.filter(x=>x.id!==id),event]);return event;
+}
+submit=async function(kind,w,data,files=[]){return sparkSave82(kind,w,data,files);};
+firebaseWrite=async function(){throw Error('Old offline submissions cannot sync in Spark. Re-enter the submission using the Spark form.');};
+syncQueue=async function(){};
+firebaseLogout=async function(){try{private8={logs:[],assignments:{},cloud:null};usersCloud=[];profile8=null;setup8=false;qrBlocked82='';events=[];reference=null;for(let url of blobURLs.values())URL.revokeObjectURL(url);blobURLs.clear();if(cloud)await cloud.authMod.signOut(cloud.auth);closeDialog();user=null;render();}catch(e){toast(e.message)}};
+reviewForm=function(){toast('Formal verification and approval are unavailable until Blaze. Recorded progress remains unverified.');};
+reviewAccess5=function(){return false;};
+const sparkCan82=canTab6;
+canTab6=function(tab){if(['Finance','Procurement','Quality','Planning','Verification','Viewer QR','Analytics','Reports'].includes(tab))return false;if(tab==='Audit log')return isAdmin()&&!isViewer6();return sparkCan82(tab);};
+detailTabs=function(id){let list=isViewer6()?['Summary','Photos']:['Summary','Reports','Photos'];if(isAdmin()&&!isViewer6())list.push('Audit');return list.map(v=>button(v,'viewTab='+q(v)+';workDetail('+q(id)+')',viewTab===v)).join('');};
+const sparkReportForm82=reportForm;
+reportForm=function(id){sparkReportForm82(id);let inp=$('editForm')?.querySelector('input[type=file]');if(inp){inp.multiple=false;let lab=inp.closest('label');let text=[...lab.childNodes].find(n=>n.nodeType===3&&n.textContent.trim());if(text)text.textContent='One dated photo (compressed to 150 KB on Spark)';}};
+function sparkPassword82(){const bytes=crypto.getRandomValues(new Uint8Array(18));return Array.from(bytes,x=>x.toString(16).padStart(2,'0')).join('')+'aA1!';}
+function sparkProfile82(d,paths){
+ let role=d.role,all=role==='Viewer'&&isAdmin()&&d.allProjects===true,global=role==='HQ staff admin'||(['Chairman','Staff officer'].includes(role)&&!paths.length)||all;
+ if(['Field monitor','Verifier','Contractor','Viewer'].includes(role)&&!paths.length&&!all)throw Error('Assign at least one project / site.');
+ let scopeKeys=global?['*']:paths.map(([u,hs])=>enc(u)+'|'+(hs?enc(hs):'*'));
+ let sparkManaged=!['HQ staff admin','Chairman','HQ admin'].includes(role)&&!all&&!d.protected82;
+ return {role,name:String(d.name||'').slice(0,150),contactEmail:String(d.email||d.contactEmail||'').trim().toLowerCase(),organisation:String(d.organisation||d.unit||'').slice(0,150),phone:String(d.phone||'').slice(0,50),unit:String(d.unit||'').slice(0,150),manualPaths:paths,paths,scopeKeys,allProjects:all,protected82:!sparkManaged,sparkManaged,pending:false,requiresVerified:true,uni:'',hostel:'',uniKey:'',hostKey:''};
+}
+async function sparkCreate82(d,paths){
+ if(!sparkOps82())throw Error('Administrator access required.');sparkWait82();
+ if(!availableRoles82().includes(d.role))throw Error('Role not allowed.');
+ let profile=sparkProfile82(d,paths),password=d.password||sparkPassword82();if(password.length<12)throw Error('Use a password with at least 12 characters.');
+ if(!profile.name||!profile.contactEmail.includes('@'))throw Error('Provide the actual email and full name.');
+ const a=cloud.app.getApps().find(x=>x.name==='sparkProvision')||cloud.app.initializeApp(cloudConfig,'sparkProvision'),auth=cloud.authMod.getAuth(a);
+ await cloud.authMod.setPersistence(auth,cloud.authMod.inMemoryPersistence);
+ let created=null,committed=false;
+ try{created=(await cloud.authMod.createUserWithEmailAndPassword(auth,profile.contactEmail,password)).user;await cloud.fs.setDoc(sparkRef82('pmUsers',created.uid),profile);committed=true;try{await sparkAudit82('account.created',{target:created.uid});}catch{}return {uid:created.uid,username:profile.contactEmail,password,role:d.role,name:profile.name,unit:profile.unit};}
+ catch(e){if(created&&!committed)try{await cloud.authMod.deleteUser(created)}catch{}throw e;}
+ finally{await cloud.authMod.signOut(auth).catch(()=>{});}
+}
+fetchUsers=async function(){if(!sparkOps82())return;try{let c=cloud.fs.collection(cloud.db,'pmUsers'),q=isAdmin()?c:cloud.fs.query(c,cloud.fs.where('sparkManaged','==',true)),ss=await cloud.fs.getDocs(q);usersCloud=ss.docs.map(s=>({id:s.id,...s.data()}));userListError='';}catch(e){userListError=e.message;}if(currentTab==='Users')render();};
+const sparkManaged82=x=>x.id!==user?.id&&x.role!=='HQ admin'&&(isAdmin()||x.sparkManaged===true);
+newUsers8=function(kind){
+ if(!sparkOps82())return;
+ if(kind==='generate')return toast('Anonymous temporary usernames require Blaze. Use a real email for each Spark account.');
+ let defs=kind==='bulk'?[['rows','CSV with header name,email,phone,role,unit,password (password optional)','textarea','required rows="8"']]:[['name','Full name','text','required'],['email','Real email address','email','required'],['phone','Phone','text',''],['organisation','Organisation','text',''],['role','Assigned role','select','required',availableRoles82()],['unit','Responsible unit','text',''],['password','Temporary password (12+ characters; leave blank for secure random password)','password','minlength="12" autocomplete="new-password"']];
+ formDialog(kind==='bulk'?'Bulk named user accounts':'Create user · Spark',defs,{},async d=>{
+  let rows;if(kind==='bulk'){let csv=csv8(d.rows),head=csv.shift().map(v=>v.toLowerCase().trim());rows=csv.map(r=>Object.fromEntries(head.map((k,i)=>[k,r[i]||''])));if(!rows.length||rows.length>20)throw Error('Use 1–20 named accounts per batch. Firebase Authentication may rate-limit account creation.');}
+  else rows=[d];
+  let results=[];for(let row of rows)try{results.push(await sparkCreate82(row,checkedPaths8()));}catch(e){results.push({name:row.name,error:e.message});}
+  credentials8(results);await fetchUsers();if(results.every(x=>x.error))throw Error(results[0].error);
+ },'<p>Use real emails. Passwords are provided privately in the downloaded credentials CSV. Accounts must verify their email. Ask recipients to reset their temporary password.</p>'+(isAdmin()&&kind!=='bulk'?'<label class="checkbox"><input name="allProjects" type="checkbox"> All-projects Viewer (Viewer only)</label>':'')+pathChooser8(),true);
+};
+editUser8=function(id){let p=usersCloud.find(x=>x.id===id);if(!p||!sparkManaged82(p))return toast('Access denied.');formDialog('Assign or deactivate account',[['role','Role','select','required',[...availableRoles82(),'Revoked']],['unit','Unit','text','']],p,async d=>{let updated=sparkProfile82({...p,...d,email:p.contactEmail},checkedPaths8());await cloud.fs.updateDoc(sparkRef82('pmUsers',id),updated);await sparkAudit82('account.permissions',{target:id});await fetchUsers();},(isAdmin()?'<label class="checkbox"><input type="checkbox" name="allProjects" '+(p.allProjects?'checked':'')+'> All-projects Viewer</label>':'')+pathChooser8(p.paths||[]),true);};
+resetUser8=async function(id){let p=usersCloud.find(x=>x.id===id);if(!p||!sparkManaged82(p)||!p.contactEmail)return toast('No registered email or access denied.');try{await cloud.authMod.sendPasswordResetEmail(cloud.auth,p.contactEmail);await sparkAudit82('account.resetRequested',{target:id});toast('If the email is registered, a password reset link has been sent.');}catch(e){toast(e.message);}};
+myProfile82=function(){if(!user)return;formDialog('My profile',[['name','Full name','text','required'],['organisation','Organisation','text','required'],['phone','Phone','text','required']],user,async d=>{await cloud.fs.updateDoc(sparkRef82('pmUsers',user.id),{name:d.name,organisation:d.organisation,phone:d.phone});await sparkAudit82('account.profileUpdated',{target:user.id});await fetchFirebase();},'<p>Login email: '+h(cloud.auth.currentUser.email||'')+'</p>'+act('Send password reset email','sendMyReset82()'));};
+users4=function(){if(!sparkOps82())return empty('Access denied.');return title('Users & access','Spark · authorised account provisioning')+card('<div class="actions">'+act('Create individual','newUsers8("individual")','primary')+act('Bulk named CSV','newUsers8("bulk")')+act('Refresh users','fetchUsers()')+'</div><p>Create accounts using real emails, with your own temporary password or a secure generated password. Each recipient verifies email. Random username-only accounts, automatic unit allocation and individual QR invitations require Blaze.</p>')+card(table(['Name','Email','Role','Assignments','Actions'],usersCloud.map(x=>'<tr><td>'+h(x.name||x.id)+'</td><td>'+h(x.contactEmail||'—')+'</td><td>'+h(roleLabel7(x.role))+'</td><td>'+h((x.paths||[]).map(p=>p.join(' / ')).join('; ')||'Programme-wide / see role')+'</td><td>'+(sparkManaged82(x)?act('Assign / manage','editUser8('+JSON.stringify(x.id)+')')+' '+act('Send reset email','resetUser8('+JSON.stringify(x.id)+')'):'—')+'</td></tr>')))+card('<h2>Work scope registration</h2><p>Register existing imported works once before field teams upload progress. Newly created works are registered automatically.</p>'+act('Register existing works','sparkRegister82()','primary'));};
+openAssignments82=function(){toast('Assign sites manually in Users & access. Automatic unit mapping requires Blaze.');};
+share6=function(){if(!isAdmin())return;openDialog('Viewer access on Spark','<p>Create a Viewer account with assigned project(s) in Users & access, then send the website link and temporary login separately. Account-based read-only access is supported; individually revocable QR invitations require Blaze.</p>');};
+openQR82=share6;
+nav6=function(){return oldNav82();};
+loadPrivate8=async function(){if(!isAdmin())return;try{let fs=cloud.fs,ss=await fs.getDocs(fs.query(fs.collection(cloud.db,'pmPrivateAudit'),fs.orderBy('at','desc'),fs.limit(200)));private8.logs=ss.docs.map(x=>({...x.data(),id:x.id}));if(currentTab==='Private administration')render();}catch(e){toast(e.message)}};
+privatePage8=function(){if(!isAdmin())return empty('Access denied.');return title('Private administration','Spark · Super Administrator only',act('Refresh','loadPrivate8()','primary'))+card('<h2>Recorded submission and account audit</h2><p>Actor UID and timestamps are retained for accepted events. The temporary Spark edition logs substantive submissions and account changes, not every page view. Full audit analysis and billing are deferred.</p>'+table(['Time','Action','Actual actor UID','Original assigned UID','Reason'],(private8.logs||[]).map(x=>'<tr><td>'+h(x.at?.toDate?.().toLocaleString()||'')+'</td><td>'+h(x.action)+'</td><td>'+h(x.actor)+'</td><td>'+h(x.assignedUser||'—')+'</td><td>'+h(x.reason||'')+'</td></tr>')));};
+const sparkRender82=render;
+render=function(){sparkRender82();if(user&&!setup8&&!['Revoked','Unassigned'].includes(user.role)&&!qrBlocked82){$('modeBadge').textContent='Spark · live';$('page').insertAdjacentHTML('afterbegin','<div class="notice">Spark edition · one compressed photo (150 KB maximum) per progress report. All progress is unverified until formal review becomes available on Blaze.</div>');if(currentTab==='Works'&&sparkOps82())$('page').insertAdjacentHTML('afterbegin','<div class="actions">'+act('Register existing works for Spark','sparkRegister82()')+'</div>');}};
+guide4=function(){return title('Spark user guide','Temporary free-plan operation')+card('<h2>Sign in</h2><p>Use your assigned real email and temporary password. Verify your email on first sign-in. Use Forgot password to set a personal password.</p><h2>Field teams</h2><p>Open an assigned work. Record an authentic Before image, then submit a dated progress report and one photo. Each image is resized to a small thumbnail; keep the original photo separately. The report is unverified and can be reviewed after Blaze is enabled.</p><h2>HQ staff</h2><p>Create work activities, add BOQ lines, manage authorised named accounts and manual site assignments. Register existing imported works once. Formal approval, payment, documents and standalone QR invitations are unavailable.</p><h2>Viewers</h2><p>Sign in to view only the projects assigned to you.</p>');};
+
 main();
 
 </script></body></html>
